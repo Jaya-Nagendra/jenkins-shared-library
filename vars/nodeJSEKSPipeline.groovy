@@ -98,7 +98,7 @@ def call(Map configMap){
             stage('Build Image') {
                 steps {
                     script{
-                        withAWS(credentials: 'aws-cred', region: '${region}') {
+                        withAWS(credentials: 'aws-cred', region: "${region}") {
                         sh """
                             aws ecr get-login-password --region ${region} | docker login --username AWS --password-stdin ${acc_id}.dkr.ecr.${region}.amazonaws.com
                             docker build -t ${acc_id}.dkr.ecr.${region}.amazonaws.com/${project}/${component}:${appVersion} .
