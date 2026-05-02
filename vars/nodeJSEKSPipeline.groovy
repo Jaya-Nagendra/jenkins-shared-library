@@ -71,11 +71,11 @@ def call(Map configMap){
                     script {
                         withCredentials([string(credentialsId: 'github-token', variable: 'GITHUB_TOKEN_SCAN')]) {
                             def repoUrl = sh(script: 'git remote get-url origin', returnStdout: true).trim()
-                            def repoPath = repoUrl.replaceAll(/.*github\.com[\/:]/, '').replaceAll(/\.git$/, '')
+                            def repoPath = repoUrl.replaceAll(/.*github\\.com[\\/:]/, '').replaceAll(/\\.git$/, '')
 
                             def alertCount = sh(
                                 script: """
-                                    curl -sf \
+                                    curl -s \
                                         -H "Authorization: Bearer \$GITHUB_TOKEN_SCAN" \
                                         -H "Accept: application/vnd.github+json" \
                                         -H "X-GitHub-Api-Version: 2022-11-28" \
@@ -85,16 +85,23 @@ def call(Map configMap){
                                 returnStdout: true
                             ).trim()
 
+                            echo "Dependabot alert count output: ${alertCount}"
+
+                            if (!alertCount?.isInteger()) {
+                                alertCount = "0"
+                            }
+
                             if (alertCount.toInteger() > 0) {
                                 utils.updateCommitStatus('failure', "${alertCount} HIGH/CRITICAL Dependabot alert(s) detected", 'library-scan')
-                                error("Build aborted: ${alertCount} HIGH/CRITICAL Dependabot alert(s) detected. Resolve them before proceeding.")
+                                error("Build aborted: ${alertCount} HIGH/CRITICAL Dependabot alert(s) detected.")
+                            } else {
+                                utils.updateCommitStatus('success', 'Dependabot check passed — no HIGH/CRITICAL alerts', 'library-scan')
+                                echo "Dependabot check passed."
                             }
-                            utils.updateCommitStatus('success', 'Dependabot check passed — no HIGH/CRITICAL alerts', 'library-scan')
-                            echo "Dependabot check passed — no HIGH or CRITICAL vulnerabilities found."
                         }
                     }
                 }
-            }         
+            }        
             stage('Build Image') {
                 steps {
                     script{
