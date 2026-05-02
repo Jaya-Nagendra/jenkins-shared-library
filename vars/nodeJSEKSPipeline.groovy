@@ -32,10 +32,14 @@ def call(Map configMap){
             }
             stage('Install Dependencies') {
                 steps {
-                    script{
-                        sh """
-                            npm install
-                        """    
+                    script {
+                        def testResult = sh(script: 'npm test', returnStatus: true)
+                        if (testResult != 0) {
+                            utils.updateCommitStatus('failure', 'Unit tests failed', 'unit-tests')
+                            error "Unit tests failed."
+                        } else {
+                            utils.updateCommitStatus('success', 'Unit tests passed', 'unit-tests')
+                        }
                     }
                 }
             }
@@ -59,12 +63,20 @@ def call(Map configMap){
                     }
                 }
             }
-            stage('Quality Gate'){
+            stage("Quality Gate") {
                 steps {
-                    timeout(time: 1, unit: 'HOURS') {
-                    waitForQualityGate abortPipeline: true
+                    script {
+                        timeout(time: 1, unit: 'HOURS') {
+                            def qg = waitForQualityGate()
+                            if (qg.status != 'OK') {
+                                utils.updateCommitStatus('failure', "SonarQube quality gate failed: ${qg.status}", 'sonar-scan')
+                                error "Quality gate failed: ${qg.status}"
+                            } else {
+                                utils.updateCommitStatus('success', 'SonarQube quality gate passed', 'sonar-scan')
+                            }
+                        }
                     }
-                } 
+                }
             }
             stage('Dependabot Alerts Check') {
                 steps {
